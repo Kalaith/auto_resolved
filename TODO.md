@@ -1,37 +1,20 @@
 # Auto-Resolved: agent TODO
 
-Updated 18 November 2026. Only outstanding work an agent can do alone belongs
-here: bug fixes, required improvements and next steps. Playtests, listening,
-publishing and decisions that need the owner are left out on purpose. Remove a
-task when it is done; what is built is described in
-[IMPLEMENTATION_GUIDE](docs/IMPLEMENTATION_GUIDE.md).
+Use the windowed capture tour and the existing reports for career verification. The M0
+headless suite stays limited to its original scope.
 
-Review basis (16 November): the headless editor import is clean, `sim_checks`
-passes 10 of 10 (they cover M0 only: data, buildings, the lift), and
-`day_report` and `headcount_report` ran. Nothing was looked at or played in
-this review.
+## Next agent tasks for Steam
 
-Standing rule: the owner asked for no further headless checks after M0
-(guide section 10). Verify new work with the capture tour and the two report
-tools unless that changes.
+- [ ] Resume PATCH's career from disk. The career tour disables file writes. Use a
+  disposable profile, take a job, finish a day, exit through the interview and buy one
+  PATCH upgrade. Close the process at the job board, relaunch and accept the next job.
+  Compare the upgrade, points and job history across the restart and verify that the new
+  office starts with fresh tickets.
 
-## 1. Bugs and reliability
-
-Nothing open.
-
-## 2. Required before a store build
-
-Nothing open.
-
-## 3. Verification an agent can do
-
-Nothing open.
-
-## 4. Next steps
-
-Nothing open. Prop sprites (guide M7) wait on art from the owner: no prop
-art exists yet, and the title art came from the owner's image prompt
-(`docs/art/title_image.md`).
+- [ ] Launch the Windows export outside the checkout. Use `publish.ps1 -BuildOnly`,
+  extract the Windows package into an empty folder and drive the title, lift, PATCH desk
+  and Quit with scripted input. Disable analytics for this run. Record the build hash,
+  exit status and any missing-resource errors in `docs/IMPLEMENTATION_GUIDE.md`.
 
 ## Rules that still hold
 
