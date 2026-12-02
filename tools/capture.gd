@@ -318,13 +318,7 @@ func _pad(main: Node) -> void:
 
 ## Presses and releases one pad button, as a player would.
 func _button(button: JoyButton) -> void:
-	for down in [true, false]:
-		var event := InputEventJoypadButton.new()
-		event.button_index = button
-		event.pressed = down
-		event.pressure = 1.0 if down else 0.0
-		Input.parse_input_event(event)
-		await frames(3)
+	await press_pad(button, 3, 3)
 	await seconds(0.25)
 
 
@@ -351,7 +345,7 @@ func _touch(main: Node) -> void:
 	await _until(main, 540.0)
 	Engine.time_scale = 1.0
 	main.set_speed(1.0)
-	await _tap_control(main.hud.tickets._buttons[0])
+	await tap_control(main.hud.tickets._buttons[0], 3, 3)
 	await seconds(1.5)
 	await shot("touch_ticket_walk")
 	await _tap_world(main, Vector2(main.plan.width - 120.0, main.plan.floor_y(main.player.floor_index) - 30.0))
@@ -376,14 +370,14 @@ func _touch(main: Node) -> void:
 			break
 	await seconds(0.4)
 	await shot("touch_person_card")
-	await _tap_control(main.hud.patch_button)
+	await tap_control(main.hud.patch_button, 3, 3)
 	await seconds(0.4)
-	await _tap_control(main.hud.patch_panel._body.get_child(1))
+	await tap_control(main.hud.patch_panel._body.get_child(1), 3, 3)
 	await seconds(0.4)
-	await _tap_control(main.hud.patch_panel._body.get_child(1))
+	await tap_control(main.hud.patch_panel._body.get_child(1), 3, 3)
 	await seconds(0.4)
 	await shot("touch_patch_card")
-	await _tap_control(main.hud.patch_panel._card.buttons.get_child(0))
+	await tap_control(main.hud.patch_panel._card.buttons.get_child(0), 3, 3)
 	await seconds(0.5)
 	await shot("touch_patch_approved")
 	var desk: RefCounted = main.office.patch_desk
@@ -392,37 +386,19 @@ func _touch(main: Node) -> void:
 	desk.approve(main.office, desk.propose_queue(main.office, "organize_queue"), false)
 	main.hud.patch_panel.close_panel()
 	await seconds(0.4)
-	await _tap_control(main.hud.alert)
+	await tap_control(main.hud.alert, 3, 3)
 	await seconds(0.4)
 	await shot("touch_incident_view")
 	main.hud.incidents.visible = false
-	await _tap_control(main.hud.menu_button)
+	await tap_control(main.hud.menu_button, 3, 3)
 	await seconds(0.4)
 	await shot("touch_job_menu")
 	main.hud.notice.cancel()
 
 
-## One finger down and up on the middle of `control`.
-func _tap_control(control: Control) -> void:
-	if not is_instance_valid(control) or not control.is_visible_in_tree():
-		push_error("Touch: nothing to tap at %s" % [control])
-		return
-	await _tap(control.get_global_rect().get_center())
-
-
 ## One finger down and up over a point in the world.
 func _tap_world(main: Node, at: Vector2) -> void:
-	await _tap(main.get_viewport().get_canvas_transform() * at)
-
-
-func _tap(at: Vector2) -> void:
-	for down in [true, false]:
-		var event := InputEventScreenTouch.new()
-		event.index = 0
-		event.position = at
-		event.pressed = down
-		Input.parse_input_event(event)
-		await frames(3)
+	await tap(main.get_viewport().get_canvas_transform() * at, 3, 3)
 
 
 ## The recurring colleagues at the next job: Marta files a ticket, says hello
