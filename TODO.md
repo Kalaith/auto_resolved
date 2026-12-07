@@ -21,5 +21,5 @@ headless suite stays limited to its original scope.
 - Nothing in `scripts/sim/` touches the scene tree, `Time` or global
   randomness. Catalogs hold only what the code implements.
 - UI and drawn text stay ASCII for the web font.
-- Files stay under 800 lines (`patch_desk.gd` is the largest at 461). See
+- Files stay under 800 lines (`patch_desk.gd` is the largest at 502). See
   `AGENTS.md`.
