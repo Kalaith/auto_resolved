@@ -29,6 +29,8 @@ static func apply(office: RefCounted, incident: RefCounted, entry: Dictionary, p
 				_open_tickets(office, incident, effect, proposal, scope, cap, rng)
 			"delete_tickets":
 				for ticket in office.helpdesk.queue.open_tickets():
+					if not _in_reach(office, ticket, proposal):
+						continue
 					ticket.status = "deleted"
 					incident.deleted_tickets.append(ticket.id)
 			"false_close":
@@ -114,6 +116,14 @@ static func _open_tickets(office: RefCounted, incident: RefCounted, effect: Dict
 		_note_device(incident, device)
 
 
+## Whether a queue backfire can touch `ticket`: a staged rollout stops at
+## its first floor, so only that floor's tickets are at stake.
+static func _in_reach(office: RefCounted, ticket: RefCounted, proposal: RefCounted) -> bool:
+	if not proposal.safeguards.has("staged") or proposal.scope == "ticket":
+		return true
+	return PatchEffects.ticket_floor(office, ticket) == proposal.floor_index
+
+
 ## Marks tickets resolved that are not: their faults stay, so people stay
 ## blocked while the queue looks clean.
 static func _false_close(office: RefCounted, incident: RefCounted, which: String, proposal: RefCounted) -> void:
@@ -121,6 +131,8 @@ static func _false_close(office: RefCounted, incident: RefCounted, which: String
 		if which == "intent" and not proposal.action().intents.has(ticket.issue):
 			continue
 		if which == "intent" and proposal.scope == "floor" and PatchEffects.ticket_floor(office, ticket) != proposal.floor_index:
+			continue
+		if not _in_reach(office, ticket, proposal):
 			continue
 		ticket.status = "resolved"
 		ticket.resolved_by = "patch"

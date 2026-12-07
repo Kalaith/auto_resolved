@@ -249,7 +249,30 @@ func propose_queue(office: RefCounted, action_id: String) -> RefCounted:
 	var proposal := Proposal.new()
 	proposal.action_id = action_id
 	proposal.scope = "building"
+	proposal.floor_index = queue_floor(office)
 	return _offer(office, proposal)
+
+
+## The floor with the most open tickets: where a staged queue change starts.
+func queue_floor(office: RefCounted) -> int:
+	var counts: Dictionary = {}
+	for ticket in office.helpdesk.queue.open_tickets():
+		var index: int = PatchEffects.ticket_floor(office, ticket)
+		counts[index] = int(counts.get(index, 0)) + 1
+	var best: int = office.staffed_floors()[0] if not office.staffed_floors().is_empty() else 0
+	for index in counts:
+		if int(counts[index]) > int(counts.get(best, 0)):
+			best = int(index)
+	return best
+
+
+## Open tickets on `index`, as a staged queue change sees them.
+func queue_on_floor(office: RefCounted, index: int) -> int:
+	var count: int = 0
+	for ticket in office.helpdesk.queue.open_tickets():
+		if PatchEffects.ticket_floor(office, ticket) == index:
+			count += 1
+	return count
 
 
 func _offer(office: RefCounted, proposal: RefCounted) -> RefCounted:
@@ -306,7 +329,9 @@ func alternative(office: RefCounted, proposal: RefCounted) -> Array:
 		line = Catalog.say("patch.alt.scope", {"scope": safer.scope_text(office)})
 	elif safer.scope != "ticket" and not safer.safeguards.has("staged"):
 		safer.safeguards.append("staged")
-		if safer.scope == "building":
+		if safer.action().intents.has("queue"):
+			safer.floor_index = queue_floor(office)
+		elif safer.scope == "building":
 			safer.floor_index = _busiest_floor(office, str(safer.action().intents[0]))
 		line = Catalog.say("patch.alt.staged")
 	elif safer.scope == "ticket" and not safer.safeguards.has("dry_run"):

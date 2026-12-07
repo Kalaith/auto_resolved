@@ -58,7 +58,11 @@ func target_text(office: RefCounted) -> String:
 
 func scope_text(office: RefCounted) -> String:
 	if action().intents.has("queue"):
-		return "every ticket in the queue (%d open)" % office.helpdesk.queue.open_count()
+		var whole: String = "every ticket in the queue (%d open)" % office.helpdesk.queue.open_count()
+		if safeguards.has("staged"):
+			return "%s; staged, so a failure stops at floor %s's %d" % [whole, BuildingPlan.floor_name(floor_index),
+				office.patch_desk.queue_on_floor(office, floor_index)]
+		return whole
 	var count: int = office.patch_desk.scope_devices(office, self).size()
 	var noun: String = _device_noun()
 	if scope == "floor":
