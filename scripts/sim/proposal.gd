@@ -89,12 +89,39 @@ func card(office: RefCounted) -> Array:
 	if is_automation():
 		who += ", every %s" % ("morning" if action().cadence == "daily" else _hourly_text(office))
 	var benefit: String = Catalog.say("action.%s.benefit" % action_id)
+	var wrong: String = "Risk %s per run. It could %s." % [risk_text(office), could_go_wrong()]
+	return [["What PATCH will do", what], ["Who is affected", who], ["Expected benefit", benefit],
+		["What could go wrong", wrong], ["Protections", protections_text()]]
+
+
+## The shown risk as a band: "Moderate (4-9%)".
+func risk_text(office: RefCounted) -> String:
+	return Risk.band(shown_risk, office.patch.precise_risk())
+
+
+func risk_word() -> String:
+	return Risk.word(shown_risk)
+
+
+## Every backfire this action can have: "reset the wrong person's password or
+## lock out a whole floor".
+func could_go_wrong() -> String:
 	var could: Array[String] = []
 	for entry in Catalog.pools[action().backfires]:
 		could.append(Catalog.say("backfire.%s.label" % entry.id))
-	var wrong: String = "Risk %s per run. It could %s." % [Risk.band(shown_risk, office.patch.precise_risk()), " or ".join(could)]
-	return [["What PATCH will do", what], ["Who is affected", who], ["Expected benefit", benefit],
-		["What could go wrong", wrong], ["Protections", protections_text()]]
+	return " or ".join(could)
+
+
+## The protections in a few words for the card: "Dry run first. Can roll back".
+func protections_short() -> String:
+	var names: Array[String] = []
+	for safeguard in safeguards:
+		names.append(_safeguard_name(safeguard))
+	var rollback: String = "Can roll back" if action().rollback else "No rollback"
+	if names.is_empty():
+		return "None. " + rollback
+	var listed: String = ", ".join(names)
+	return "%s%s. %s" % [listed.left(1).to_upper(), listed.substr(1), rollback]
 
 
 func _hourly_text(office: RefCounted) -> String:
@@ -104,7 +131,11 @@ func _hourly_text(office: RefCounted) -> String:
 func protections_text() -> String:
 	var names: Array[String] = []
 	for safeguard in safeguards:
-		names.append({"staged": "staged rollout", "dry_run": "dry run first", "backup": "backup first",
-			"confirm_delete": "confirm deletes", "change_cap": "change cap"}.get(safeguard, safeguard))
+		names.append(_safeguard_name(safeguard))
 	var rollback: String = "Can be rolled back." if action().rollback else "No rollback for this one."
 	return ("None switched on. " if names.is_empty() else ", ".join(names).capitalize() + ". ") + rollback
+
+
+func _safeguard_name(safeguard: String) -> String:
+	return {"staged": "staged rollout", "dry_run": "dry run first", "backup": "backup first",
+		"confirm_delete": "confirm deletes", "change_cap": "change cap"}.get(safeguard, safeguard)

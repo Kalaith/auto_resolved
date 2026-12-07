@@ -8,12 +8,13 @@ signal closed
 const Catalog = preload("res://scripts/core/catalog.gd")
 const ProposalCard = preload("res://scripts/ui/proposal_card.gd")
 
-const CHAT_LINES: int = 4
+const CHAT_LINES: int = 2
 
 var ui: RefCounted
 var office: RefCounted
 var _title: Label
 var _chat: VBoxContainer
+var _rule: HSeparator
 var _body: VBoxContainer
 var _scroll: ScrollContainer
 var _card: ProposalCard
@@ -40,7 +41,8 @@ func build(kit: RefCounted) -> void:
 	top.add_child(close)
 	_chat = ui.vbox(4)
 	column.add_child(_chat)
-	column.add_child(HSeparator.new())
+	_rule = HSeparator.new()
+	column.add_child(_rule)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.custom_minimum_size = Vector2(436, 0)
@@ -72,6 +74,17 @@ func close_panel() -> void:
 	closed.emit()
 
 
+## On a pad, a proposal card starts on Approve rather than on its options.
+func pad_start() -> bool:
+	if _page != "card" or not _card.buttons.visible:
+		return false
+	var approve: Control = _card.buttons.get_child(0)
+	if approve.focus_mode == Control.FOCUS_NONE:
+		return false
+	approve.grab_focus()
+	return true
+
+
 ## Opens straight onto a proposal for one ticket (from the ticket panel).
 func ask_about_ticket(sim: RefCounted, ticket_id: int) -> void:
 	open_for(sim)
@@ -95,12 +108,28 @@ func _refresh_chat() -> void:
 	_chat_seen = office.patch_desk.chat.size()
 	for child in _chat.get_children():
 		child.queue_free()
-	var lines: Array = office.patch_desk.chat.slice(-(2 if _page == "card" else CHAT_LINES))
+	var lines: Array = _chat_lines()
 	for line in lines:
 		var patch: bool = line.who == "patch"
-		var label: Label = ui.wrapped(("PATCH: " if patch else "You: ") + str(line.text), 14, ui.palette.text if patch else ui.palette.muted)
+		var label: Label = ui.wrapped(("" if patch else "You: ") + str(line.text), 14, ui.palette.text if patch else ui.palette.muted)
 		label.custom_minimum_size.x = 436
 		_chat.add_child(label)
+	_chat.visible = not lines.is_empty()
+	_rule.visible = _chat.visible
+
+
+## The menu shows PATCH's last word or two. A card speaks for itself, so above
+## it only a newer PATCH remark shows (a memory, a safer plan, "no safer way").
+func _chat_lines() -> Array:
+	var chat: Array[Dictionary] = office.patch_desk.chat
+	if _page != "card":
+		return chat.slice(-CHAT_LINES)
+	if chat.is_empty():
+		return []
+	var last: Dictionary = chat[chat.size() - 1]
+	if last.who != "patch" or str(last.text) == _card.plan_text:
+		return []
+	return [last]
 
 
 func _clear_body() -> void:
@@ -125,12 +154,12 @@ func _show_menu() -> void:
 	_page = "menu"
 	_chat_seen = -1
 	_clear_body()
-	_row("Help with a ticket...", func() -> void: _show_tickets())
-	_row("We keep getting the same tickets...", func() -> void: _show_categories())
+	_row("Help with a ticket", func() -> void: _show_tickets())
+	_row("The same tickets keep coming", func() -> void: _show_categories())
 	for id in ["organize_queue", "archive_resolved"]:
 		var action_id: String = id
 		_row(str(Catalog.action(action_id).label), func() -> void: _show_proposal(office.patch_desk.propose_queue(office, action_id)))
-	_row("What are you running? (%d)" % office.patch_desk.automations.size(), func() -> void: _show_automations())
+	_row("Running automations (%d)" % office.patch_desk.automations.size(), func() -> void: _show_automations())
 
 
 func _show_tickets() -> void:
@@ -177,8 +206,10 @@ func _show_automations() -> void:
 		desk.say(Catalog.say("patch.no_automations"))
 	for automation in desk.automations:
 		var item: RefCounted = automation
-		var state: String = "running" if item.enabled else ("PAUSED after an incident" if item.paused_by == "incident" else "paused")
-		var info: Label = ui.wrapped("%s - %s\n%s, %d runs, %d clean" % [item.name(), item.proposal.scope_text(office), state, item.runs, item.successes], 14, ui.palette.text)
+		var state: String = "Running" if item.enabled else ("Paused after an incident" if item.paused_by == "incident" else "Paused")
+		_body.add_child(ui.label(item.name(), 15, ui.palette.text))
+		var info: Label = ui.wrapped("%s - %s - %d runs, %d clean" % [state, item.proposal.scope_text(office), item.runs, item.successes], 13,
+			ui.palette.muted if item.enabled else ui.palette.warn)
 		info.custom_minimum_size.x = 420
 		_body.add_child(info)
 		var buttons: HBoxContainer = ui.hbox(6)

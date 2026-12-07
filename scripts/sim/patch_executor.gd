@@ -102,8 +102,8 @@ static func _incident(office: RefCounted, desk: RefCounted, proposal: RefCounted
 	var origin: String = {"approved": "You approved", "automation": "An automation ran", "repeat": "PATCH repeated"}.get(entry.origin, "PATCH ran")
 	incident.note(float(entry.at), "request", "%s: %s." % [origin, proposal.action().label])
 	incident.note(float(entry.at), "scope", "Scope: %s. Protections: %s" % [proposal.scope_text(office), proposal.protections_text()])
-	incident.note(float(entry.at), "plan", "Risk was %d%%; the roll was %d%% (seed %d, execution %d)." % [
-		roundi(proposal.raw_risk * 100.0), roundi(float(entry.roll) * 100.0), office.job.seed_value, int(entry.id)])
+	incident.note(float(entry.at), "plan", "Risk was %d%%; the roll was %d%%." % [
+		roundi(proposal.raw_risk * 100.0), roundi(float(entry.roll) * 100.0)])
 	desk.incidents.append(incident)
 	return incident
 

@@ -1,13 +1,15 @@
 extends VBoxContainer
-## The proposal card (GDD 13): what PATCH will do, who is affected, the
-## benefit, what could go wrong (a risk band, never a hidden number) and the
-## protections, with scope and safeguard switches and the four answers:
+## The proposal card (GDD 13): what PATCH will do in one sentence, then who
+## is affected, the benefit, the risk band (never a hidden number; what could
+## go wrong opens beneath it) and the protections, one short line each, with scope and safeguard switches and the four answers:
 ## Approve, Test safely, Ask for a safer plan, Cancel.
 signal finished
 
 const Catalog = preload("res://scripts/core/catalog.gd")
 const BuildingPlan = preload("res://scripts/sim/building_plan.gd")
 
+const TEXT_WIDTH: float = 430.0
+const KEY_WIDTH: float = 60.0
 const SAFEGUARD_NAMES: Dictionary = {
 	"staged": "Staged rollout", "dry_run": "Dry run first", "backup": "Backup first",
 	"confirm_delete": "Confirm deletes", "change_cap": "Change cap (2 devices)",
@@ -21,7 +23,11 @@ var _options: VBoxContainer
 ## The four answers, kept outside the card so the panel can pin them below
 ## its scrolling area.
 var buttons: HBoxContainer
+## What PATCH will do, in its own words; the panel hides the chat line that
+## repeats it.
+var plan_text: String = ""
 var _let_repeat: bool = false
+var _show_wrong: bool = false
 var _shown_risk: float = -1.0
 
 
@@ -47,6 +53,7 @@ func show_proposal(sim: RefCounted, shown: RefCounted) -> void:
 	office = sim
 	proposal = shown
 	_let_repeat = false
+	_show_wrong = false
 	_rebuild()
 
 
@@ -66,14 +73,51 @@ func _rebuild() -> void:
 		child.queue_free()
 	for child in _options.get_children():
 		child.queue_free()
-	for answer in proposal.card(office):
-		var heading: Label = ui.label(str(answer[0]), 13, ui.palette.accent)
-		_answers.add_child(heading)
-		var text: Label = ui.wrapped(str(answer[1]), 14, ui.palette.text)
-		text.custom_minimum_size.x = 420
-		_answers.add_child(text)
+	var answers: Array = proposal.card(office)
+	plan_text = str(answers[0][1])
+	var plan: Label = ui.wrapped(plan_text, 15, ui.palette.text)
+	plan.custom_minimum_size.x = TEXT_WIDTH
+	_answers.add_child(plan)
+	var facts: GridContainer = GridContainer.new()
+	facts.columns = 2
+	facts.add_theme_constant_override("h_separation", 10)
+	facts.add_theme_constant_override("v_separation", 2)
+	_answers.add_child(facts)
+	_fact(facts, "Affects", ui.wrapped(str(answers[1][1]), 14, ui.palette.text))
+	_fact(facts, "Benefit", ui.wrapped(str(answers[2][1]), 14, ui.palette.text))
+	_fact(facts, "Risk", _risk_row(), Control.SIZE_SHRINK_CENTER)
+	_fact(facts, "Safety", ui.wrapped(proposal.protections_short(), 14, ui.palette.text))
+	if _show_wrong:
+		var wrong: Label = ui.wrapped("If it backfires, PATCH could %s." % proposal.could_go_wrong(), 13, ui.palette.warn)
+		wrong.custom_minimum_size.x = TEXT_WIDTH
+		_answers.add_child(wrong)
 	_build_scope()
 	_build_safeguards()
+
+
+## One short answer: a muted name on the left, the answer beside it.
+func _fact(grid: GridContainer, name: String, value: Control, align: int = Control.SIZE_SHRINK_BEGIN) -> void:
+	var key: Label = ui.label(name, 13, ui.palette.muted)
+	key.custom_minimum_size.x = KEY_WIDTH
+	key.size_flags_vertical = align
+	grid.add_child(key)
+	value.custom_minimum_size.x = TEXT_WIDTH - KEY_WIDTH - 10
+	grid.add_child(value)
+
+
+## The band in its colour, and the question that opens what could go wrong.
+func _risk_row() -> HBoxContainer:
+	var row: HBoxContainer = ui.hbox(8)
+	var tone: Color = {"Low": ui.palette.good, "Moderate": ui.palette.accent, "High": ui.palette.warn}.get(proposal.risk_word(), ui.palette.bad)
+	row.add_child(ui.label(proposal.risk_text(office), 14, tone))
+	var more: Button = ui.button("Hide" if _show_wrong else "What could go wrong?", func() -> void:
+		_show_wrong = not _show_wrong
+		_rebuild(), false, 12)
+	more.flat = true
+	more.focus_mode = Control.FOCUS_NONE
+	more.custom_minimum_size = Vector2(0, 24)
+	row.add_child(more)
+	return row
 
 
 func _build_scope() -> void:
@@ -82,9 +126,11 @@ func _build_scope() -> void:
 		return
 	var row: HBoxContainer = ui.hbox(6)
 	_options.add_child(row)
-	row.add_child(ui.label("Scope:", 14))
+	var key: Label = ui.label("Scope", 13, ui.palette.muted)
+	key.custom_minimum_size.x = KEY_WIDTH
+	row.add_child(key)
 	var floor_button: Button = ui.button("Floor %s" % BuildingPlan.floor_name(proposal.floor_index), func() -> void: _set_scope("floor"), proposal.scope == "floor", 13)
-	var building_button: Button = ui.button("Whole building", func() -> void: _set_scope("building"), proposal.scope == "building", 13)
+	var building_button: Button = ui.button("Building", func() -> void: _set_scope("building"), proposal.scope == "building", 13)
 	var next_floor: Button = ui.button("Next floor", func() -> void: _cycle_floor(), false, 13)
 	for button in [floor_button, building_button, next_floor]:
 		button.focus_mode = Control.FOCUS_NONE

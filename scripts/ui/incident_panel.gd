@@ -1,6 +1,7 @@
 extends PanelContainer
-## The incident view (GDD 13): what PATCH was asked, the plan and scope, the
-## roll, what was observed and how it was recovered, as a short timeline; the
+## The incident view (GDD 13): what PATCH was asked, what was observed and how
+## it was recovered, as a short timeline (the scope, protections and the roll
+## open as the full trace); the
 ## recoveries on offer (each says where it is done and how long it takes);
 ## and the lesson: a guardrail against this failure archetype for this job.
 signal recovery_chosen(incident: RefCounted, recovery_id: String)
@@ -8,11 +9,17 @@ signal recovery_chosen(incident: RefCounted, recovery_id: String)
 const Catalog = preload("res://scripts/core/catalog.gd")
 const WorkClock = preload("res://scripts/sim/work_clock.gd")
 
+const WIDTH: float = 416.0
+## The steps shown before the full trace is opened: what was asked, what
+## PATCH claimed, what was seen, and how it was put right.
+const SHORT_TRACE: Array[String] = ["request", "execution", "effect", "recovery"]
+
 var ui: RefCounted
 var office: RefCounted
 var _list: VBoxContainer
 var _detail: VBoxContainer
 var _selected: int = -1
+var _full_trace: bool = false
 var _signature: String = ""
 
 
@@ -100,26 +107,38 @@ func _title(incident: RefCounted) -> String:
 
 func _show_detail(incident: RefCounted) -> void:
 	for step in incident.timeline:
-		var line: Label = ui.wrapped("%s  %s" % [WorkClock.hhmm(fmod(float(step.at), 1440.0)), step.text], 13, ui.palette.text)
-		line.custom_minimum_size.x = 416
-		_detail.add_child(line)
+		if _full_trace or SHORT_TRACE.has(str(step.step)):
+			_trace_line(WorkClock.hhmm(fmod(float(step.at), 1440.0)), str(step.text))
+	if _full_trace:
+		_trace_line("", "Seed %d, execution %d." % [office.job.seed_value, incident.execution_id])
+	var more: Button = ui.button("Hide the full trace" if _full_trace else "Full trace: scope, protections, the roll", func() -> void:
+		_full_trace = not _full_trace
+		_signature = "", false, 12)
+	more.flat = true
+	more.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	more.focus_mode = Control.FOCUS_NONE
+	more.custom_minimum_size.y = 26
+	_detail.add_child(more)
 	if not incident.is_active():
 		return
-	_detail.add_child(ui.label("Recover:", 14, ui.palette.accent))
+	_detail.add_child(ui.label("Recover", 14, ui.palette.accent))
 	for id in office.patch_desk.recovery_ids(incident):
 		var recovery_id: String = id
 		var spec: Dictionary = Catalog.recoveries[recovery_id]
-		var where: String = "at the IT desk" if spec.at == "desk" else "on site"
+		var where: String = "desk" if spec.at == "desk" else "on site"
 		var seconds: float = office.patch_desk.recovery_seconds(office, recovery_id)
-		var text: String = "%s (%s, %ds)" % [spec.label, where, ceili(seconds)]
+		var text: String = "%s  (%s, %ds)" % [spec.label, where, ceili(seconds)]
 		var button: Button = ui.button(text, func() -> void: recovery_chosen.emit(incident, recovery_id), true, 14)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.clip_text = true
 		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(416, 40)
+		button.custom_minimum_size = Vector2(WIDTH, 40)
 		_detail.add_child(button)
 	for missing in office.patch_desk.locked_recoveries(incident):
-		_detail.add_child(ui.wrapped("Not available: %s (needs %s)." % [Catalog.recoveries[missing].label,
-			"the Backup safeguard" if Catalog.recoveries[missing].requires == "backup" else "a reversible action"], 13, ui.palette.muted))
+		var needs: String = "Backup" if Catalog.recoveries[missing].requires == "backup" else "a reversible action"
+		var locked: Label = ui.wrapped("Needs %s: %s" % [needs, Catalog.recoveries[missing].label], 13, ui.palette.muted)
+		locked.custom_minimum_size.x = WIDTH
+		_detail.add_child(locked)
 	var archetype: Dictionary = Catalog.failure_archetypes[incident.archetype]
 	if office.patch_desk.guarded_archetypes(office).has(incident.archetype):
 		_detail.add_child(ui.wrapped("Guardrail in place: %s." % archetype.guardrail, 13, ui.palette.good))
@@ -128,5 +147,18 @@ func _show_detail(incident: RefCounted) -> void:
 		guard.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		guard.clip_text = true
 		guard.focus_mode = Control.FOCUS_NONE
-		guard.custom_minimum_size = Vector2(416, 38)
+		guard.custom_minimum_size = Vector2(WIDTH, 38)
 		_detail.add_child(guard)
+
+
+## One trace step: the time, muted, and what happened beside it.
+func _trace_line(at: String, text: String) -> void:
+	var row: HBoxContainer = ui.hbox(8)
+	var time: Label = ui.label(at, 13, ui.palette.muted)
+	time.custom_minimum_size.x = 42
+	time.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(time)
+	var line: Label = ui.wrapped(text, 13, ui.palette.text)
+	line.custom_minimum_size.x = WIDTH - 50
+	row.add_child(line)
+	_detail.add_child(row)
