@@ -133,6 +133,14 @@ func has_pending() -> bool:
 	return not _pending.is_empty()
 
 
+## The ticket the player is fixing or on the way to, or -1.
+func ticket_id() -> int:
+	for wanted in [task, _pending]:
+		if wanted.get("kind") == "ticket" and wanted.ticket.is_open():
+			return int(wanted.ticket.id)
+	return -1
+
+
 func is_eating() -> bool:
 	return task.get("kind") == "eat"
 

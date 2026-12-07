@@ -13,10 +13,14 @@ const PatchExecutor = preload("res://scripts/sim/patch_executor.gd")
 const PatchEffects = preload("res://scripts/sim/patch_effects.gd")
 
 const CHAT_LIMIT: int = 40
+const FEED_LIMIT: int = 20
 
 var rng: RandomNumberGenerator
 ## [{"who": "patch" | "you", "text"}], oldest first.
 var chat: Array[Dictionary] = []
+## The dispatch strip's short updates, oldest first:
+## [{"at", "text", "tone": good | muted | warn | bad, "times"}].
+var feed: Array[Dictionary] = []
 var automations: Array = []
 var incidents: Array = []
 var audit: Array[Dictionary] = []
@@ -64,6 +68,18 @@ func _log(who: String, text: String) -> void:
 	chat.append({"who": who, "text": text})
 	if chat.size() > CHAT_LIMIT:
 		chat.pop_front()
+
+
+## Adds a short update for the dispatch strip; a repeat of the last one
+## counts up instead of filling the history.
+func brief(office: RefCounted, text: String, tone: String) -> void:
+	if not feed.is_empty() and feed[-1].text == text:
+		feed[-1].times = int(feed[-1].times) + 1
+		feed[-1].at = office.clock.stamp()
+		return
+	feed.append({"at": office.clock.stamp(), "text": text, "tone": tone, "times": 1})
+	if feed.size() > FEED_LIMIT:
+		feed.pop_front()
 
 
 func greet(office: RefCounted) -> void:

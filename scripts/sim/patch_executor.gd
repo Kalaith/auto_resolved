@@ -11,6 +11,7 @@ const Det = preload("res://addons/hatchery/core/det.gd")
 const Incident = preload("res://scripts/sim/incident.gd")
 const PatchEffects = preload("res://scripts/sim/patch_effects.gd")
 const BackfireEffects = preload("res://scripts/sim/backfire_effects.gd")
+const PatchBrief = preload("res://scripts/sim/patch_brief.gd")
 
 
 ## `origin` is approved, automation or repeat. Returns the audit entry.
@@ -30,6 +31,7 @@ static func run(office: RefCounted, desk: RefCounted, proposal: RefCounted, orig
 	if not failed:
 		var fixed: int = PatchEffects.apply(office, proposal, "patch" if origin != "automation" else "automation")
 		entry.fixed = fixed
+		desk.brief(office, PatchBrief.success(office, proposal, fixed, origin), "good" if fixed > 0 else "muted")
 		desk.say(Catalog.say("action.%s.success" % proposal.action_id, {"target": proposal.target_text(office), "scope": proposal.scope_text(office)}))
 	else:
 		_backfire(office, desk, proposal, entry)
@@ -44,10 +46,12 @@ static func _backfire(office: RefCounted, desk: RefCounted, proposal: RefCounted
 	var label: String = Catalog.say("backfire.%s.label" % chosen.id)
 	if desk.guarded_archetypes(office).has(chosen.archetype) and desk.rng.randf() >= Balance.number("risk.guardrail"):
 		entry.outcome = "near_miss"
+		desk.brief(office, PatchBrief.near_miss(chosen.id), "warn")
 		desk.say(Catalog.say("patch.near_miss", {"label": label, "guardrail": Catalog.failure_archetypes[chosen.archetype].guardrail}))
 		return
 	if desk.incidents_today >= Balance.integer("patch.cascade_cap_per_day"):
 		entry.outcome = "near_miss"
+		desk.brief(office, PatchBrief.near_miss(chosen.id), "warn")
 		desk.say(Catalog.say("patch.near_miss_cap", {"label": label}))
 		return
 	entry.outcome = "backfire"
@@ -56,7 +60,8 @@ static func _backfire(office: RefCounted, desk: RefCounted, proposal: RefCounted
 	var incident: Incident = _incident(office, desk, proposal, chosen, entry)
 	var delay: String = str(chosen.delay)
 	if delay == "partial" or delay == "delayed" or delay == "false_success":
-		PatchEffects.apply(office, proposal, "patch")
+		var fixed: int = PatchEffects.apply(office, proposal, "patch")
+		desk.brief(office, PatchBrief.success(office, proposal, fixed, str(entry.origin)), "good" if fixed > 0 else "muted")
 		desk.say(Catalog.say("action.%s.success" % proposal.action_id, {"target": proposal.target_text(office), "scope": proposal.scope_text(office)}))
 	if delay == "delayed":
 		desk.pending.append({"due": entry.at + float(chosen.delay_minutes), "kind": "strike", "incident": incident.id, "proposal": proposal.duplicate_proposal()})
@@ -132,6 +137,7 @@ static func _reveal(office: RefCounted, desk: RefCounted, incident: Incident, la
 	incident.note(now, "effect", "Observed: PATCH managed to %s." % label)
 	office.metrics.count("incidents")
 	office.metrics.add_confidence(-2.0 * float(incident.severity))
+	desk.brief(office, PatchBrief.incident(incident), "bad")
 	var first: bool = office.patch.remember(incident.backfire_id, incident.archetype)
 	if first:
 		desk.first_archetypes.append(incident.archetype)
@@ -188,6 +194,7 @@ static func recover(office: RefCounted, desk: RefCounted, incident: Incident, re
 	incident.status = "recovered"
 	incident.note(office.clock.stamp(), "recovery", "Recovered: %s." % recovery.label)
 	office.metrics.count("recovered")
+	desk.brief(office, PatchBrief.recovered(office, incident, str(recovery.label)), "good")
 	desk.say(Catalog.say("recovery.%s.done" % recovery_id))
 	office.emit("incident_recovered", {"incident": incident.id, "recovery": recovery_id})
 	return true
