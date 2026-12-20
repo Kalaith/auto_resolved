@@ -4,6 +4,7 @@ extends Node2D
 ## and routes input that is not the player's own (clicks, overview, speed,
 ## the menu). The career around jobs (title, exit interview, upgrades, job
 ## board) is career_flow.gd; preferences are settings_flow.gd.
+const ScreenFit = preload("res://addons/hatchery/settings/screen_fit.gd")
 const Catalog = preload("res://scripts/core/catalog.gd")
 const Job = preload("res://scripts/sim/job.gd")
 const OfficeSim = preload("res://scripts/sim/office_sim.gd")
@@ -69,6 +70,8 @@ var _pump := _make_pump()
 
 
 func _ready() -> void:
+	# The layout follows the window, so text keeps its size in a small browser frame.
+	ScreenFit.watch(get_tree().root)
 	_seeds.randomize()
 	hud = Hud.new()
 	add_child(hud)

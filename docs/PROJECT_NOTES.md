@@ -25,7 +25,7 @@ Read before working:
 
 ## Project engineering
 
-- **Compatibility** renderer (required for the Web export). Base resolution 1280x720, `canvas_items` stretch, `expand` aspect. Mouse and touch must both work; nothing essential on hover alone. A gamepad reaches every screen: `scripts/ui/pad_focus.gd` switches focus on for the top layer only while the pad is in use, so Space and E stay "use" for keyboard players.
+- **Compatibility** renderer (required for the Web export). Base resolution 1920x1080, `canvas_items` stretch, `expand` aspect. Mouse and touch must both work; nothing essential on hover alone. A gamepad reaches every screen: `scripts/ui/pad_focus.gd` switches focus on for the top layer only while the pad is in use, so Space and E stay "use" for keyboard players.
 - UI text is ASCII only: the web build's default font lacks arrows, bullets and similar glyphs.
 - Layers: `scripts/core/` (catalog loading and validation), `scripts/sim/` (RefCounted rules and state: jobs, building plans, the elevator, and later the office simulation), `scripts/world/` (Node2D views and the player), `scripts/ui/` (CanvasLayer HUD and panels). Sim code never touches nodes; views read sim state and send commands.
 - Per-job randomness forks from the job seed with `Det.fork(seed, "<stream>")`, one stream per system, so adding draws to one system never reshuffles another.

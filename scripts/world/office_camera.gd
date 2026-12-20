@@ -4,6 +4,10 @@ extends Camera2D
 ## never snaps.
 const Balance = preload("res://addons/hatchery/core/balance.gd")
 
+## World units of office shown from top to bottom at working zoom, whatever
+## the window: three and a half floors.
+const WORKING_HEIGHT: float = 720.0
+
 var target: Node2D
 var overview: bool = false
 var bounds: Rect2 = Rect2()
@@ -35,8 +39,9 @@ func _wanted_position() -> Vector2:
 
 
 func _wanted_zoom() -> Vector2:
-	if not overview:
-		return Vector2.ONE
 	var view: Vector2 = get_viewport_rect().size
+	var working: float = view.y / WORKING_HEIGHT
+	if not overview:
+		return Vector2.ONE * working
 	var fit: float = minf(view.x / (bounds.size.x + _margin * 2.0), view.y / (bounds.size.y + _margin * 2.0))
-	return Vector2.ONE * minf(fit, 1.0)
+	return Vector2.ONE * minf(fit, working)
