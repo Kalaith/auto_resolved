@@ -11,7 +11,7 @@ headless suite stays limited to its original scope.
   Compare the upgrade, points and job history across the restart and verify that the new
   office starts with fresh tickets.
 
-- [ ] Launch the Windows export outside the checkout. Use `publish.ps1 -BuildOnly`,
+- [ ] Launch the Windows export outside the checkout. Use `publish.ps1 -BuildOnly -Windows`,
   extract the Windows package into an empty folder and drive the title, lift, PATCH desk
   and Quit with scripted input. Disable analytics for this run. Record the build hash,
   exit status and any missing-resource errors in `docs/IMPLEMENTATION_GUIDE.md`.

@@ -77,7 +77,7 @@ Captures need a window (not `--headless`); run them silent with `--audio-driver 
 ## Publish
 
 ```powershell
-.\publish.ps1 -BuildOnly    # export web + Windows to builds/, no deploy
+.\publish.ps1 -BuildOnly    # export web to builds/, no deploy (add -Windows for the Windows build)
 .\publish.ps1 -DryRun       # show what a publish would do
 ```
 
