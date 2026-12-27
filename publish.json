@@ -3,6 +3,6 @@
   "display_name": "Auto-Resolved",
   "description": "A Godot workplace sim: keep a multi-floor office running with PATCH, an overconfident new AI assistant, and carry it from job to job.",
   "godot_version": "4.7.2",
-  "itch_target": "kalaith/auto-resolved",
+  "itch_target": "webhatchery/auto-resolved",
   "itch_channels": { "html5": "html5", "windows": "windows" }
 }
